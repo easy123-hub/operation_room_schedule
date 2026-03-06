@@ -1,0 +1,623 @@
+{% extends 'base.html' %}
+
+{% block title %}日排班 - 手术室排班系统{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 日期导航优化 */
+    .date-nav {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        background: linear-gradient(135deg, var(--primary-light) 0%, #fff 100%);
+        border-radius: 12px;
+        margin-bottom: 24px;
+    }
+    .date-nav .nav-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+    }
+    .date-nav .date-display {
+        text-align: center;
+        min-width: 200px;
+    }
+    .date-nav .date-display .date-main {
+        font-size: 28px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+    .date-nav .date-display .date-weekday {
+        font-size: 14px;
+        color: var(--text-secondary);
+    }
+    .date-nav .today-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+    }
+
+    /* 统计卡片优化 */
+    .daily-stat-card {
+        background: linear-gradient(135deg, #fff 0%, var(--primary-light) 100%);
+        border-radius: 12px;
+        padding: 24px;
+        text-align: center;
+        transition: all 0.3s ease;
+        border: 1px solid var(--border-color);
+    }
+    .daily-stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    }
+    .daily-stat-card .stat-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        margin: 0 auto 16px;
+        color: white;
+    }
+    .daily-stat-card .stat-value {
+        font-size: 36px;
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1;
+    }
+    .daily-stat-card .stat-label {
+        font-size: 14px;
+        color: var(--text-secondary);
+        margin-top: 8px;
+    }
+
+    /* 环形进度条 */
+    .completion-ring {
+        position: relative;
+        width: 100px;
+        height: 100px;
+        margin: 0 auto;
+    }
+    .completion-ring svg {
+        transform: rotate(-90deg);
+    }
+    .completion-ring circle {
+        fill: none;
+        stroke-width: 8;
+    }
+    .completion-ring .bg {
+        stroke: var(--border-color);
+    }
+    .completion-ring .progress {
+        stroke: var(--primary);
+        stroke-linecap: round;
+        transition: stroke-dashoffset 0.5s ease;
+    }
+    .completion-ring .value {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    /* 标签云样式 */
+    .nurse-tag-cloud {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 16px;
+        background: #fafbfc;
+        border-radius: 12px;
+    }
+    .nurse-tag {
+        padding: 10px 18px;
+        border-radius: 25px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .nurse-tag:hover {
+        transform: scale(1.05);
+    }
+    .nurse-tag.assigned {
+        background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+        color: #065f46;
+    }
+    .nurse-tag.assigned::before {
+        content: '\2713';
+        font-weight: bold;
+    }
+    .nurse-tag.unassigned {
+        background: linear-gradient(135deg, var(--primary-light) 0%, #bae6fd 100%);
+        color: var(--primary-dark);
+    }
+    .nurse-tag.unassigned::before {
+        content: '\2717';
+        font-weight: bold;
+    }
+
+    /* 手术间表格优化 */
+    .room-table-container {
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid var(--border-color);
+    }
+    .room-table-container .table th {
+        background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+        color: white;
+    }
+    .room-table-container .table td {
+        vertical-align: middle;
+        padding: 12px 16px;
+    }
+
+    /* 手术间卡片样式 */
+    .room-cell {
+        display: flex;
+        flex-direction: column;
+    }
+    .room-cell .room-number {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+    .room-cell .room-name {
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+
+    /* 锁定状态样式 */
+    .room-row.locked {
+        background: linear-gradient(90deg, rgba(245, 158, 11, 0.1) 0%, rgba(245, 158, 11, 0.05) 100%);
+    }
+    .room-row.locked::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        background: var(--warning);
+        border-radius: 4px 0 0 4px;
+    }
+    .lock-btn.locked {
+        background: linear-gradient(135deg, var(--warning) 0%, #d97706 100%);
+        color: white;
+        border: none;
+    }
+    .lock-btn.unlocked {
+        background: #fff;
+        color: var(--text-secondary);
+        border: 2px solid var(--border-color);
+    }
+    .lock-btn.unlocked:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+
+    /* 护士选择器优化 */
+    .nurse-select {
+        padding: 8px 32px 8px 12px;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+    .nurse-select:disabled {
+        background: #f1f5f9;
+        cursor: not-allowed;
+    }
+    .nurse-select option:disabled {
+        color: #cbd5e1;
+    }
+
+    /* 操作按钮组 */
+    .action-bar {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .action-bar .btn {
+        padding: 10px 20px;
+    }
+
+    /* 页面标题 */
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 页面标题 -->
+<div class="page-header">
+    <div class="page-title">
+        <i class="bi bi-calendar-day"></i>
+        <h2>日排班</h2>
+    </div>
+    <div class="action-bar">
+        <a href="{% url 'export_daily_schedule' %}?date={{ schedule_date|date:'Y-m-d' }}" class="btn btn-success">
+            <i class="bi bi-download me-1"></i> 导出Excel
+        </a>
+        {% if not daily_schedule.is_published %}
+        <form method="post" action="{% url 'publish_daily_schedule' %}" style="display: inline;">
+            {% csrf_token %}
+            <input type="hidden" name="schedule_date" value="{{ schedule_date|date:'Y-m-d' }}">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-send me-1"></i> 发布排班
+            </button>
+        </form>
+        {% else %}
+        <span class="badge badge-success fs-6"><i class="bi bi-check-circle me-1"></i>已发布</span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 日期导航 -->
+<div class="date-nav">
+    <a href="?date={{ prev_date|date:'Y-m-d' }}" class="btn btn-outline-primary nav-btn">
+        <i class="bi bi-chevron-left"></i>
+    </a>
+    <div class="date-display">
+        <div class="date-main">{{ schedule_date|date:"Y年m月d日" }}</div>
+        <div class="date-weekday">{{ weekday_name }}</div>
+    </div>
+    <a href="?date={{ next_date|date:'Y-m-d' }}" class="btn btn-outline-primary nav-btn">
+        <i class="bi bi-chevron-right"></i>
+    </a>
+    <a href="?date={{ today|date:'Y-m-d' }}" class="btn btn-warning today-btn" title="返回今天">
+        <i class="bi bi-calendar-today"></i>
+    </a>
+</div>
+
+<!-- 上班人员统计 -->
+<div class="row mb-4 g-4">
+    <div class="col-md-4">
+        <div class="daily-stat-card">
+            <div class="stat-icon" style="background: linear-gradient(135deg, var(--primary), var(--primary-dark));">
+                <i class="bi bi-people"></i>
+            </div>
+            <div class="stat-value">{{ total_nurses }}</div>
+            <div class="stat-label">白班护士总数</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="daily-stat-card">
+            <div class="stat-icon" style="background: linear-gradient(135deg, var(--success), #059669);">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <div class="stat-value">{{ assigned_count }}</div>
+            <div class="stat-label">已分配护士</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="daily-stat-card">
+            <div class="completion-ring">
+                <svg width="100" height="100">
+                    <circle class="bg" cx="50" cy="50" r="42"></circle>
+                    <circle class="progress" cx="50" cy="50" r="42"
+                            stroke-dasharray="264"
+                            stroke-dashoffset="{{ completion_offset }}"></circle>
+                </svg>
+                <div class="value">{{ completion_rate }}%</div>
+            </div>
+            <div class="stat-label">完成率</div>
+        </div>
+    </div>
+</div>
+
+<!-- 未分配护士列表 -->
+<div class="card mb-4">
+    <div class="card-header" style="background: linear-gradient(135deg, #fef3c7, #fde68a);">
+        <h5 class="mb-0"><i class="bi bi-person-dash me-2"></i>护士分配状态</h5>
+    </div>
+    <div class="card-body">
+        {% if available_nurses %}
+        <div class="nurse-tag-cloud">
+            {% for nurse in available_nurses %}
+            <span class="nurse-tag {% if nurse.is_assigned %}assigned{% else %}unassigned{% endif %}">
+                {{ nurse.name }}
+            </span>
+            {% endfor %}
+        </div>
+        <small class="text-muted d-block mt-3">
+            <i class="bi bi-info-circle me-1"></i>
+            <span class="assigned" style="padding: 4px 12px; border-radius: 12px; margin-right: 8px;">&#2713; 已分配</span>
+            <span class="unassigned" style="padding: 4px 12px; border-radius: 12px;">&#2717; 待分配</span>
+        </small>
+        {% else %}
+        <div class="empty-state">
+            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+            <p class="mb-0">暂无白班护士，请先在周排班中设置</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 手术间排班表格 -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-door-open me-2"></i>手术间排班</h5>
+        <span class="badge bg-secondary">{{ room_data|length }} 个手术间</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="room-table-container">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 120px;">手术间</th>
+                            <th style="width: 100px;">状态</th>
+                            <th>洗手护士1</th>
+                            <th>洗手护士2</th>
+                            <th>巡回护士1</th>
+                            <th>巡回护士2</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in room_data %}
+                        <tr class="room-row {% if item.detail.is_locked %}locked{% endif %}" data-detail-id="{{ item.detail.id }}" style="position: relative;">
+                            <td>
+                                <div class="room-cell">
+                                    <span class="room-number">{{ item.room.room_number }}</span>
+                                    <span class="room-name">{{ item.room.name }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                {% if item.detail %}
+                                <button class="btn btn-sm lock-btn {% if item.detail.is_locked %}locked{% else %}unlocked{% endif %}"
+                                        data-detail-id="{{ item.detail.id }}"
+                                        data-locked="{% if item.detail.is_locked %}true{% else %}false{% endif %}"
+                                        title="{% if item.detail.is_locked %}点击解锁{% else %}点击锁定{% endif %}">
+                                    {% if item.detail.is_locked %}
+                                    <i class="bi bi-lock-fill me-1"></i>锁定
+                                    {% else %}
+                                    <i class="bi bi-unlock me-1"></i>解锁
+                                    {% endif %}
+                                </button>
+                                {% endif %}
+                            </td>
+                            <!-- 洗手护士1 -->
+                            <td>
+                                {% if item.detail %}
+                                <select class="form-select nurse-select {% if item.detail.is_locked %}disabled{% endif %}"
+                                        data-detail-id="{{ item.detail.id }}"
+                                        data-nurse-type="scrub"
+                                        {% if item.detail.is_locked %}disabled{% endif %}>
+                                    <option value="">-- 选择 --</option>
+                                    {% for nurse in available_nurses %}
+                                    <option value="{{ nurse.id }}" {% if item.detail.scrub_nurse_id == nurse.id %}selected{% endif %}>
+                                        {{ nurse.name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <!-- 洗手护士2 -->
+                            <td>
+                                {% if item.detail %}
+                                <select class="form-select nurse-select {% if item.detail.is_locked %}disabled{% endif %}"
+                                        data-detail-id="{{ item.detail.id }}"
+                                        data-nurse-type="scrub2"
+                                        {% if item.detail.is_locked %}disabled{% endif %}>
+                                    <option value="">-- 选择 --</option>
+                                    {% for nurse in available_nurses %}
+                                    <option value="{{ nurse.id }}" {% if item.detail.scrub_nurse2_id == nurse.id %}selected{% endif %}>
+                                        {{ nurse.name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <!-- 巡回护士1 -->
+                            <td>
+                                {% if item.detail %}
+                                <select class="form-select nurse-select {% if item.detail.is_locked %}disabled{% endif %}"
+                                        data-detail-id="{{ item.detail.id }}"
+                                        data-nurse-type="circulating"
+                                        {% if item.detail.is_locked %}disabled{% endif %}>
+                                    <option value="">-- 选择 --</option>
+                                    {% for nurse in available_nurses %}
+                                    <option value="{{ nurse.id }}" {% if item.detail.circulating_nurse_id == nurse.id %}selected{% endif %}>
+                                        {{ nurse.name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <!-- 巡回护士2 -->
+                            <td>
+                                {% if item.detail %}
+                                <select class="form-select nurse-select {% if item.detail.is_locked %}disabled{% endif %}"
+                                        data-detail-id="{{ item.detail.id }}"
+                                        data-nurse-type="circulating2"
+                                        {% if item.detail.is_locked %}disabled{% endif %}>
+                                    <option value="">-- 选择 --</option>
+                                    {% for nurse in available_nurses %}
+                                    <option value="{{ nurse.id }}" {% if item.detail.circulating_nurse2_id == nurse.id %}selected{% endif %}>
+                                        {{ nurse.name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                                暂无手术间数据，请先添加手术间
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 操作说明 -->
+<div class="alert alert-info mt-4">
+    <div class="d-flex align-items-start">
+        <i class="bi bi-info-circle fs-4 me-3 mt-1"></i>
+        <div>
+            <strong>操作说明：</strong>
+            <ul class="mb-0 mt-2">
+                <li>在周排班页面点击"发送到日排班"生成上班人员列表</li>
+                <li>每个手术间需要2名洗手护士和2名巡回护士</li>
+                <li>从下拉框中选择护士分配到手术间，分配后护士会从待分配列表中移除</li>
+                <li><strong>锁定功能：</strong>锁定手术间后，该手术间的护士分配不能被修改；锁定房间的护士在其他房间显示为禁用</li>
+                <li>点击"发布排班"后，日排班将正式生效</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$(document).ready(function() {
+    // 获取当前日期的锁定护士列表
+    var lockedNurseIds = [];
+    $.ajax({
+        url: '{% url "locked_nurses" %}?date={{ schedule_date|date:"Y-m-d" }}',
+        async: false,
+        success: function(response) {
+            lockedNurseIds = response.locked_nurse_ids || [];
+        }
+    });
+
+    // 禁用被锁定的护士选项
+    function updateNurseOptions() {
+        $('.nurse-select').each(function() {
+            var $select = $(this);
+            var detailId = $select.data('detail-id');
+            var $row = $('tr[data-detail-id="' + detailId + '"]');
+            var isLocked = $row.find('.lock-btn').data('locked') === true;
+
+            if (isLocked) {
+                $select.prop('disabled', true);
+            } else {
+                $select.find('option').each(function() {
+                    var nurseId = parseInt($(this).val());
+                    if (nurseId && lockedNurseIds.includes(nurseId)) {
+                        $(this).prop('disabled', true);
+                        $(this).prop('title', '该护士已被分配到其他锁定房间');
+                    } else {
+                        $(this).prop('disabled', false);
+                    }
+                });
+            }
+        });
+    }
+
+    // 初始化禁用状态
+    updateNurseOptions();
+
+    // 锁定/解锁按钮点击事件
+    $('.lock-btn').click(function() {
+        var $btn = $(this);
+        var detailId = $btn.data('detail-id');
+        var isLocked = $btn.data('locked');
+        var action = isLocked ? 'unlock' : 'lock';
+
+        $.ajax({
+            url: '{% url "lock_daily_detail" %}',
+            method: 'POST',
+            data: {
+                detail_id: detailId,
+                action: action,
+                csrfmiddlewaretoken: '{{ csrf_token }}'
+            },
+            success: function(response) {
+                location.reload();
+            },
+            error: function(xhr) {
+                var errorMsg = '操作失败，请重试';
+                try {
+                    var response = JSON.parse(xhr.responseText);
+                    errorMsg = response.error || errorMsg;
+                } catch(e) {}
+                alert(errorMsg);
+            }
+        });
+    });
+
+    // 护士选择变更时自动保存
+    $('.nurse-select').change(function() {
+        var $select = $(this);
+        var detailId = $select.data('detail-id');
+        var nurseType = $select.data('nurse-type');
+        var nurseId = $select.val();
+
+        if (!detailId) {
+            alert('请先生成日排班数据');
+            return;
+        }
+
+        // 检查是否已锁定
+        var $row = $('tr[data-detail-id="' + detailId + '"]');
+        if ($row.find('.lock-btn').data('locked') === true) {
+            alert('该手术间已锁定，无法修改');
+            $select.val('');
+            return;
+        }
+
+        $.ajax({
+            url: '{% url "update_daily_detail" %}',
+            method: 'POST',
+            data: {
+                detail_id: detailId,
+                nurse_type: nurseType,
+                nurse_id: nurseId,
+                csrfmiddlewaretoken: '{{ csrf_token }}'
+            },
+            success: function(response) {
+                if (response.success) {
+                    location.reload();
+                } else {
+                    alert(response.error || '保存失败');
+                    location.reload();
+                }
+            },
+            error: function(xhr) {
+                var errorMsg = '保存失败，请重试';
+                try {
+                    var response = JSON.parse(xhr.responseText);
+                    errorMsg = response.error || errorMsg;
+                } catch(e) {}
+                alert(errorMsg);
+                location.reload();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

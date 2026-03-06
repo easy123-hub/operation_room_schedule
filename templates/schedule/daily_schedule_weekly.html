@@ -1,0 +1,448 @@
+{% extends 'base.html' %}
+
+{% block title %}日排班（周视图） - 手术室排班系统{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 周视图日排班样式 */
+    .week-view-container {
+        background: #fff;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid var(--border-color);
+    }
+
+    .week-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 20px 24px;
+        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        color: white;
+    }
+
+    .week-nav .week-title {
+        font-size: 20px;
+        font-weight: 600;
+    }
+
+    .week-nav .nav-btn {
+        padding: 8px 16px;
+        background: rgba(255,255,255,0.2);
+        border: none;
+        border-radius: 8px;
+        color: white;
+        text-decoration: none;
+        transition: all 0.2s;
+    }
+
+    .week-nav .nav-btn:hover {
+        background: rgba(255,255,255,0.3);
+    }
+
+    .week-nav .today-btn {
+        background: var(--warning);
+        color: #000;
+        font-weight: 500;
+    }
+
+    /* 日期卡片 */
+    .day-cards {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 12px;
+        padding: 20px;
+    }
+
+    .day-card {
+        background: #fff;
+        border-radius: 12px;
+        border: 2px solid var(--border-color);
+        overflow: hidden;
+        transition: all 0.3s;
+    }
+
+    .day-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    }
+
+    .day-card.today {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
+    }
+
+    .day-card-header {
+        padding: 12px;
+        text-align: center;
+        background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .day-card.today .day-card-header {
+        background: linear-gradient(135deg, var(--primary-light), #e0f2fe);
+    }
+
+    .day-card-header .weekday {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+
+    .day-card-header .date {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .day-card-header .month {
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+
+    .day-card-body {
+        padding: 12px;
+    }
+
+    .day-stat {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px;
+        background: #f8fafc;
+        border-radius: 8px;
+        margin-bottom: 8px;
+    }
+
+    .day-stat .label {
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+
+    .day-stat .value {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+
+    .day-status {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        padding: 6px 10px;
+        border-radius: 6px;
+    }
+
+    .day-status.published {
+        background: #d1fae5;
+        color: #059669;
+    }
+
+    .day-status.draft {
+        background: #fef3c7;
+        color: #d97706;
+    }
+
+    .day-card-footer {
+        padding: 12px;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .day-card-footer .btn {
+        width: 100%;
+        font-size: 13px;
+    }
+
+    /* 详细表格 */
+    .week-detail-section {
+        padding: 20px;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .detail-tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+    }
+
+    .detail-tab {
+        padding: 10px 16px;
+        border: none;
+        background: #f1f5f9;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 500;
+        transition: all 0.2s;
+    }
+
+    .detail-tab:hover {
+        background: #e2e8f0;
+    }
+
+    .detail-tab.active {
+        background: var(--primary);
+        color: white;
+    }
+
+    .detail-content {
+        display: none;
+    }
+
+    .detail-content.active {
+        display: block;
+    }
+
+    .schedule-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .schedule-table th,
+    .schedule-table td {
+        padding: 10px;
+        text-align: center;
+        border: 1px solid var(--border-color);
+    }
+
+    .schedule-table th {
+        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        color: white;
+        font-weight: 500;
+    }
+
+    .schedule-table tr:hover {
+        background: #f8fafc;
+    }
+
+    .schedule-table .room-cell {
+        font-weight: 600;
+        background: #f1f5f9;
+    }
+
+    .schedule-table .assigned {
+        background: #d1fae5;
+    }
+
+    .schedule-table .unassigned {
+        background: #fef3c7;
+    }
+
+    /* 响应式 */
+    @media (max-width: 1200px) {
+        .day-cards {
+            grid-template-columns: repeat(4, 1fr);
+        }
+    }
+
+    @media (max-width: 768px) {
+        .day-cards {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .week-nav {
+            flex-direction: column;
+            gap: 12px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .day-cards {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 页面标题 -->
+<div class="page-header">
+    <div class="page-title">
+        <i class="bi bi-calendar-range"></i>
+        <h2>日排班（周视图）</h2>
+    </div>
+    <div class="page-actions">
+        <a href="{% url 'daily_schedule' %}" class="btn btn-outline-primary">
+            <i class="bi bi-calendar-day me-1"></i> 单日视图
+        </a>
+    </div>
+</div>
+
+<!-- 周视图容器 -->
+<div class="week-view-container">
+    <!-- 周导航 -->
+    <div class="week-nav">
+        <a href="?week_start={{ prev_week_start }}" class="nav-btn">
+            <i class="bi bi-chevron-left"></i> 上一周
+        </a>
+        <div class="week-title">
+            {{ week_start|date:"Y年m月d日" }} - {{ week_end|date:"Y年m月d日" }}
+        </div>
+        <div style="display: flex; gap: 8px;">
+            {% if week_start != current_week_start %}
+            <a href="?week_start={{ current_week_start }}" class="nav-btn today-btn">
+                <i class="bi bi-calendar-today me-1"></i> 本周
+            </a>
+            {% endif %}
+            <a href="?week_start={{ next_week_start }}" class="nav-btn">
+                下一周 <i class="bi bi-chevron-right"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- 日期卡片 -->
+    <div class="day-cards">
+        {% for day in week_days %}
+        <div class="day-card {% if day.is_today %}today{% endif %}">
+            <div class="day-card-header">
+                <div class="weekday">{{ day.weekday_name }}</div>
+                <div class="date">{{ day.day }}</div>
+                <div class="month">{{ day.date|date:"m月" }}</div>
+            </div>
+            <div class="day-card-body">
+                <div class="day-stat">
+                    <span class="label">白班护士</span>
+                    <span class="value" style="color: var(--primary);">{{ day.available_nurses|length }}</span>
+                </div>
+                <div class="day-stat">
+                    <span class="label">已分配</span>
+                    <span class="value">{{ day.assigned_count }}/{{ day.total_rooms }}</span>
+                </div>
+                <div class="day-status {% if day.is_published %}published{% else %}draft{% endif %}">
+                    {% if day.is_published %}
+                    <i class="bi bi-check-circle"></i> 已发布
+                    {% else %}
+                    <i class="bi bi-pencil"></i> 待发布
+                    {% endif %}
+                </div>
+            </div>
+            <div class="day-card-footer">
+                <div class="d-grid gap-1">
+                    {% if day.available_nurses|length > 0 %}
+                    <a href="{% url 'daily_schedule' %}?date={{ day.date|date:"Y-m-d" }}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-pencil-square me-1"></i> 编辑
+                    </a>
+                    {% else %}
+                    <a href="{% url 'push_date_from_week' %}?date={{ day.date|date:"Y-m-d" }}" class="btn btn-warning btn-sm" onclick="return confirm('该日期还没有白班护士，是否从周排班推送？')">
+                        <i class="bi bi-arrow-right-circle me-1"></i> 推送护士
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- 详细排班表 -->
+    <div class="week-detail-section">
+        <h5 class="mb-3"><i class="bi bi-table me-2"></i>本周排班详情</h5>
+
+        <div class="detail-tabs">
+            {% for day in week_days %}
+            <button class="detail-tab {% if forloop.first %}active{% endif %}" onclick="showDayDetail({{ forloop.counter0 }})">
+                {{ day.weekday_name }} ({{ day.date|date:"m/d" }})
+            </button>
+            {% endfor %}
+        </div>
+
+        {% for day in week_days %}
+        <div class="detail-content {% if forloop.first %}active{% endif %}" id="day-detail-{{ forloop.counter0 }}">
+            {% if day.daily_schedule %}
+            <div class="table-responsive">
+                <table class="schedule-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 100px;">手术间</th>
+                            <th>洗手护士1</th>
+                            <th>洗手护士2</th>
+                            <th>巡回护士1</th>
+                            <th>巡回护士2</th>
+                            <th style="width: 80px;">状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for room_info in day.room_data %}
+                        <tr class="{% if room_info.is_assigned %}assigned{% else %}unassigned{% endif %}">
+                            <td class="room-cell">
+                                {{ room_info.room.room_number }}
+                                <br><small class="text-muted">{{ room_info.room.name }}</small>
+                            </td>
+                            <td>
+                                {% if room_info.detail.scrub_nurse %}
+                                <span class="badge bg-primary">{{ room_info.detail.scrub_nurse.name }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if room_info.detail.scrub_nurse2 %}
+                                <span class="badge bg-primary">{{ room_info.detail.scrub_nurse2.name }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if room_info.detail.circulating_nurse %}
+                                <span class="badge bg-warning">{{ room_info.detail.circulating_nurse.name }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if room_info.detail.circulating_nurse2 %}
+                                <span class="badge bg-warning">{{ room_info.detail.circulating_nurse2.name }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if room_info.detail.is_locked %}
+                                <span class="badge bg-danger"><i class="bi bi-lock"></i></span>
+                                {% elif room_info.is_assigned %}
+                                <span class="badge bg-success">已排</span>
+                                {% else %}
+                                <span class="badge bg-warning">待排</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                暂无手术间数据
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center text-muted py-4">
+                暂无排班数据
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+function showDayDetail(index) {
+    // 隐藏所有详情内容
+    document.querySelectorAll('.detail-content').forEach(function(el) {
+        el.classList.remove('active');
+    });
+
+    // 取消所有tab的active状态
+    document.querySelectorAll('.detail-tab').forEach(function(el) {
+        el.classList.remove('active');
+    });
+
+    // 显示选中的详情内容
+    document.getElementById('day-detail-' + index).classList.add('active');
+
+    // 设置tab的active状态
+    document.querySelectorAll('.detail-tab')[index].classList.add('active');
+}
+</script>
+{% endblock %}

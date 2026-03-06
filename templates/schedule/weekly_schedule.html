@@ -1,0 +1,722 @@
+{% extends 'base.html' %}
+
+{% block title %}周排班 - 手术室排班系统{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 周导航日期卡片 */
+    .week-nav {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        padding: 20px;
+        background: linear-gradient(135deg, var(--primary-light) 0%, #fff 100%);
+        border-radius: 12px;
+        margin-bottom: 24px;
+    }
+    .week-nav .nav-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+    }
+    .week-nav .week-dates {
+        display: flex;
+        gap: 8px;
+    }
+    .week-nav .date-card {
+        width: 52px;
+        height: 64px;
+        border-radius: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #fff;
+        border: 2px solid var(--border-color);
+        transition: all 0.3s ease;
+    }
+    .week-nav .date-card:hover {
+        border-color: var(--primary);
+        transform: translateY(-2px);
+    }
+    .week-nav .date-card.today {
+        border-color: var(--primary);
+        background: linear-gradient(135deg, var(--primary-light) 0%, #fff 100%);
+    }
+    .week-nav .date-card .day-name {
+        font-size: 11px;
+        color: var(--text-secondary);
+        font-weight: 500;
+    }
+    .week-nav .date-card .day-num {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+    .week-nav .date-card.today .day-num {
+        color: var(--primary);
+    }
+    .week-nav .week-range {
+        text-align: center;
+    }
+    .week-nav .week-range h4 {
+        margin: 0;
+        color: var(--text-primary);
+    }
+    .week-nav .week-range span {
+        font-size: 13px;
+        color: var(--text-secondary);
+    }
+
+    /* 批量排班卡片 */
+    .batch-card {
+        border-radius: 12px;
+        overflow: hidden;
+        height: 100%;
+    }
+    .batch-card .card-header {
+        padding: 16px 20px;
+    }
+    .batch-card .card-body {
+        padding: 20px;
+    }
+
+    /* 星期选择器按钮组 */
+    .weekday-selector {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .weekday-selector .weekday-btn {
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
+        border: 2px solid var(--border-color);
+        background: #fff;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-size: 12px;
+    }
+    .weekday-selector .weekday-btn:hover {
+        border-color: var(--primary);
+        background: var(--primary-light);
+    }
+    .weekday-selector .weekday-btn.active {
+        border-color: var(--primary);
+        background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+        color: white;
+    }
+    .weekday-selector .weekday-btn span {
+        font-weight: 700;
+        font-size: 14px;
+    }
+
+    /* 班次选择按钮组 */
+    .shift-selector {
+        display: flex;
+        gap: 6px;
+    }
+    .shift-selector .shift-btn {
+        padding: 6px 14px;
+        border-radius: 8px;
+        border: 2px solid var(--border-color);
+        background: #fff;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-size: 13px;
+        font-weight: 500;
+    }
+    .shift-selector .shift-btn:hover {
+        transform: translateY(-1px);
+    }
+    .shift-selector .shift-btn.day {
+        color: #92400e;
+    }
+    .shift-selector .shift-btn.day:hover,
+    .shift-selector .shift-btn.day.active {
+        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        border-color: #f59e0b;
+    }
+    .shift-selector .shift-btn.night {
+        color: #4338ca;
+    }
+    .shift-selector .shift-btn.night:hover,
+    .shift-selector .shift-btn.night.active {
+        background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+        border-color: #6366f1;
+    }
+    .shift-selector .shift-btn.off {
+        color: #64748b;
+    }
+    .shift-selector .shift-btn.off:hover,
+    .shift-selector .shift-btn.off.active {
+        background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+        border-color: #94a3b8;
+    }
+
+    /* 排班表格样式 */
+    .schedule-table-container {
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid var(--border-color);
+    }
+    .schedule-table-container .table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+    .schedule-table-container .table {
+        box-shadow: none;
+    }
+    .schedule-table-container .table td {
+        vertical-align: middle;
+    }
+
+    /* 护士搜索 */
+    .nurse-search {
+        position: relative;
+        max-width: 250px;
+    }
+    .nurse-search input {
+        padding-left: 36px;
+        border-radius: 20px;
+    }
+    .nurse-search i {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-secondary);
+    }
+
+    /* 预览卡片 */
+    .preview-card {
+        background: linear-gradient(135deg, #fff 0%, var(--primary-light) 100%);
+        border-radius: 12px;
+        padding: 16px;
+        text-align: center;
+        transition: all 0.3s ease;
+    }
+    .preview-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    }
+    .preview-card .preview-date {
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 12px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .preview-card .preview-stats {
+        display: flex;
+        justify-content: space-around;
+    }
+    .preview-card .stat-item {
+        text-align: center;
+    }
+    .preview-card .stat-item .count {
+        font-size: 24px;
+        font-weight: 700;
+    }
+    .preview-card .stat-item .label {
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+    .preview-card .stat-item.day .count {
+        color: #f59e0b;
+    }
+    .preview-card .stat-item.night .count {
+        color: #6366f1;
+    }
+    .preview-card .stat-item.off .count {
+        color: #64748b;
+    }
+
+    /* 进度条样式 */
+    .staff-progress {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--border-color);
+        overflow: hidden;
+        margin-top: 8px;
+    }
+    .staff-progress .bar {
+        height: 100%;
+        border-radius: 4px;
+        transition: width 0.5s ease;
+    }
+    .staff-progress .bar.day {
+        background: linear-gradient(90deg, #fcd34d, #f59e0b);
+    }
+    .staff-progress .bar.night {
+        background: linear-gradient(90deg, #a5b4fc, #6366f1);
+    }
+
+    /* 快捷操作按钮 */
+    .quick-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .quick-actions .btn {
+        padding: 8px 16px;
+    }
+
+    /* 表格内的下拉框样式优化 */
+    .table .form-select-sm {
+        padding: 6px 28px 6px 10px;
+        font-size: 13px;
+        border-radius: 6px;
+        min-width: 70px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 页面标题 -->
+<div class="page-header">
+    <div class="page-title">
+        <i class="bi bi-calendar-week"></i>
+        <h2>周排班</h2>
+    </div>
+    <div class="quick-actions">
+        <a href="{% url 'export_weekly_schedule' %}?week_start={{ week_start|date:'Y-m-d' }}" class="btn btn-success">
+            <i class="bi bi-download me-1"></i> 导出Excel
+        </a>
+    </div>
+</div>
+
+<!-- 周导航区域 -->
+<div class="week-nav">
+    <a href="?week_start={{ prev_week|date:'Y-m-d' }}" class="btn btn-outline-primary nav-btn">
+        <i class="bi bi-chevron-left"></i>
+    </a>
+    <div class="week-dates">
+        {% for day in week_dates %}
+        <div class="date-card {% if day.is_today %}today{% endif %}">
+            <span class="day-name">{{ day.weekday_short }}</span>
+            <span class="day-num">{{ day.day }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    <div class="week-range">
+        <h4>{{ week_start|date:"Y年m月" }}</h4>
+        <span>第{{ week_start|date:"W" }}周</span>
+    </div>
+    <a href="?week_start={{ next_week|date:'Y-m-d' }}" class="btn btn-outline-primary nav-btn">
+        <i class="bi bi-chevron-right"></i>
+    </a>
+    <a href="?week_start={{ current_week_start|date:'Y-m-d' }}" class="btn btn-warning nav-btn" title="返回本周">
+        <i class="bi bi-calendar-today"></i>
+    </a>
+</div>
+
+<!-- 批量排班区域 -->
+<div class="row mb-4 g-4">
+    <!-- 批量排班 -->
+    <div class="col-lg-6">
+        <div class="card batch-card h-100">
+            <div class="card-header" style="background: linear-gradient(135deg, #fef3c7, #fde68a);">
+                <h5 class="mb-0"><i class="bi bi-stack me-2"></i>批量排班</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{% url 'batch_weekly_schedule' %}" class="row g-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="week_start_date" value="{{ week_start|date:'Y-m-d' }}">
+                    <div class="col-12">
+                        <label class="form-label">批量类型</label>
+                        <select name="batch_type" class="form-select" id="batchType">
+                            <option value="by_day">按天批量设置</option>
+                            <option value="by_nurse">按护士批量设置</option>
+                        </select>
+                    </div>
+                    <div class="col-12" id="nurseSelect" style="display: none;">
+                        <label class="form-label">选择护士</label>
+                        <select name="nurse_id" class="form-select">
+                            {% for row in nurse_rows %}
+                            <option value="{{ row.nurse.id }}">{{ row.nurse.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">选择班次</label>
+                        <div class="shift-selector">
+                            <label class="shift-btn day">
+                                <input type="radio" name="shift" value="day" style="display:none;"> 白班
+                            </label>
+                            <label class="shift-btn night">
+                                <input type="radio" name="shift" value="night" style="display:none;"> 夜班
+                            </label>
+                            <label class="shift-btn off">
+                                <input type="radio" name="shift" value="off" style="display:none;"> 休息
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">选择星期</label>
+                        <div class="weekday-selector">
+                            <label class="weekday-btn">
+                                <input type="checkbox" name="weekdays" value="1" style="display:none;"> 一
+                            </label>
+                            <label class="weekday-btn">
+                                <input type="checkbox" name="weekdays" value="2" style="display:none;"> 二
+                            </label>
+                            <label class="weekday-btn">
+                                <input type="checkbox" name="weekdays" value="3" style="display:none;"> 三
+                            </label>
+                            <label class="weekday-btn">
+                                <input type="checkbox" name="weekdays" value="4" style="display:none;"> 四
+                            </label>
+                            <label class="weekday-btn">
+                                <input type="checkbox" name="weekdays" value="5" style="display:none;"> 五
+                            </label>
+                            <label class="weekday-btn">
+                                <input type="checkbox" name="weekdays" value="6" style="display:none;"> 六
+                            </label>
+                            <label class="weekday-btn">
+                                <input type="checkbox" name="weekdays" value="7" style="display:none;"> 日
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-warning">
+                            <i class="bi bi-check-all me-1"></i> 批量设置
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 按组排班 -->
+    <div class="col-lg-6">
+        <div class="card batch-card h-100">
+            <div class="card-header" style="background: linear-gradient(135deg, var(--primary-light), #fff);">
+                <h5 class="mb-0"><i class="bi bi-diagram-3 me-2"></i>按组排班</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{% url 'batch_weekly_schedule_by_group' %}" class="row g-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="week_start_date" value="{{ week_start|date:'Y-m-d' }}">
+                    <div class="col-md-6">
+                        <label class="form-label">选择分组</label>
+                        <select name="group_id" class="form-select" required>
+                            <option value="">-- 选择分组 --</option>
+                            {% for group in nurse_groups %}
+                            <option value="{{ group.id }}">{{ group.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">排班模式</label>
+                        <select name="shift_pattern" class="form-select">
+                            <option value="day_heavy">白班多（1白1夜2休）</option>
+                            <option value="night_heavy">夜班多（1夜2休1白）</option>
+                            <option value="balanced">均衡（白夜休休）</option>
+                            <option value="two_day_two_off">2白2休</option>
+                            <option value="three_day_one_off">3白1休</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">轮转起始位置</label>
+                        <input type="number" name="start_offset" class="form-control" value="0" min="0" max="6">
+                        <small class="text-muted">用于错开不同护士的排班起始点</small>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-magic me-1"></i> 生成组排班
+                        </button>
+                    </div>
+                </form>
+
+                <hr class="my-4">
+
+                <div>
+                    <button id="autoGenerateBtn" class="btn btn-success w-100">
+                        <i class="bi bi-stars me-1"></i> 自动生成全科室周排班
+                    </button>
+                    <small class="text-muted d-block mt-2">根据护士数量自动分配白班、夜班、休息</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 发送到日排班区域 -->
+<div class="card mb-4">
+    <div class="card-header" style="background: linear-gradient(135deg, #dbeafe, #bfdbfe);">
+        <h5 class="mb-0"><i class="bi bi-send me-2"></i>发送到日排班</h5>
+    </div>
+    <div class="card-body">
+        <form method="post" action="{% url 'push_week_to_daily' %}" class="row g-3 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="week_start_date" value="{{ week_start|date:'Y-m-d' }}">
+            <div class="col-md-4">
+                <label class="form-label">选择日期</label>
+                <select name="push_date" class="form-select" required>
+                    {% for day in push_date_options %}
+                    <option value="{{ day.date|date:'Y-m-d' }}">{{ day.weekday_name }} ({{ day.date|date:'m/d' }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-arrow-right-circle me-1"></i> 生成上班人员列表
+                </button>
+            </div>
+            <div class="col-md-4">
+                <a href="{% url 'daily_schedule' %}?date={{ week_start|date:'Y-m-d' }}" class="btn btn-outline-primary w-100">
+                    <i class="bi bi-calendar-day me-1"></i> 查看日排班
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 本周上班人员预览 -->
+<div class="card mb-4">
+    <div class="card-header" style="background: linear-gradient(135deg, #1e293b, #334155); color: white;">
+        <h5 class="mb-0"><i class="bi bi-people me-2"></i>本周上班人员预览</h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            {% for day_preview in week_preview %}
+            <div class="col-6 col-md-4 col-lg-2">
+                <div class="preview-card">
+                    <div class="preview-date">{{ day_preview.date|date:"m/d" }} {{ day_preview.weekday_short }}</div>
+                    <div class="preview-stats">
+                        <div class="stat-item day">
+                            <div class="count">{{ day_preview.day_count }}</div>
+                            <div class="label">白班</div>
+                        </div>
+                        <div class="stat-item night">
+                            <div class="count">{{ day_preview.night_count }}</div>
+                            <div class="label">夜班</div>
+                        </div>
+                    </div>
+                    <div class="staff-progress">
+                        {% with total=day_preview.total_count|default:1 %}
+                        <div class="bar day" style="width: {% widthratio day_preview.day_count total 100 %}%"></div>
+                        {% endwith %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- 周排班表格 -->
+<form method="post" action="{% url 'weekly_schedule_save' %}">
+    {% csrf_token %}
+    <input type="hidden" name="week_start_date" value="{{ week_start|date:'Y-m-d' }}">
+
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="bi bi-table me-2"></i>周排班表</h5>
+            <div class="nurse-search">
+                <i class="bi bi-search"></i>
+                <input type="text" class="form-control form-control-sm" placeholder="搜索护士..." id="nurseSearch">
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="schedule-table-container">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover mb-0" id="scheduleTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 120px; min-width: 120px;">护士</th>
+                                <th style="width: 100px; min-width: 100px;">分组</th>
+                                <th style="width: 80px; min-width: 80px;">角色</th>
+                                {% for item in week_preview %}
+                                <th class="text-center" style="min-width: 90px;">
+                                    <div>{{ item.weekday_name }}</div>
+                                    <small class="text-muted">{{ item.date|date:"m/d" }}</small>
+                                </th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in nurse_rows %}
+                            <tr data-nurse-name="{{ row.nurse.name }}">
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="avatar me-2" style="width:32px;height:32px;background:linear-gradient(135deg,var(--primary-light),#fff);border-radius:50%;display:flex;align-items:center;justify-content:center;">
+                                            <i class="bi bi-person-fill text-primary"></i>
+                                        </div>
+                                        <span class="fw-semibold">{{ row.nurse.name }}</span>
+                                    </div>
+                                </td>
+                                <td>{{ row.nurse.group.name|default:"-" }}</td>
+                                <td>
+                                    {% if row.nurse.role == 'leader' %}
+                                    <span class="badge badge-success">组长</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">组员</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <select name="shift_{{ row.nurse.id }}_1" class="form-select form-select-sm">
+                                        <option value="">-</option>
+                                        <option value="day" {% if row.shifts.0 == 'day' %}selected{% endif %}>白班</option>
+                                        <option value="night" {% if row.shifts.0 == 'night' %}selected{% endif %}>夜班</option>
+                                        <option value="off" {% if row.shifts.0 == 'off' %}selected{% endif %}>休息</option>
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <select name="shift_{{ row.nurse.id }}_2" class="form-select form-select-sm">
+                                        <option value="">-</option>
+                                        <option value="day" {% if row.shifts.1 == 'day' %}selected{% endif %}>白班</option>
+                                        <option value="night" {% if row.shifts.1 == 'night' %}selected{% endif %}>夜班</option>
+                                        <option value="off" {% if row.shifts.1 == 'off' %}selected{% endif %}>休息</option>
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <select name="shift_{{ row.nurse.id }}_3" class="form-select form-select-sm">
+                                        <option value="">-</option>
+                                        <option value="day" {% if row.shifts.2 == 'day' %}selected{% endif %}>白班</option>
+                                        <option value="night" {% if row.shifts.2 == 'night' %}selected{% endif %}>夜班</option>
+                                        <option value="off" {% if row.shifts.2 == 'off' %}selected{% endif %}>休息</option>
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <select name="shift_{{ row.nurse.id }}_4" class="form-select form-select-sm">
+                                        <option value="">-</option>
+                                        <option value="day" {% if row.shifts.3 == 'day' %}selected{% endif %}>白班</option>
+                                        <option value="night" {% if row.shifts.3 == 'night' %}selected{% endif %}>夜班</option>
+                                        <option value="off" {% if row.shifts.3 == 'off' %}selected{% endif %}>休息</option>
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <select name="shift_{{ row.nurse.id }}_5" class="form-select form-select-sm">
+                                        <option value="">-</option>
+                                        <option value="day" {% if row.shifts.4 == 'day' %}selected{% endif %}>白班</option>
+                                        <option value="night" {% if row.shifts.4 == 'night' %}selected{% endif %}>夜班</option>
+                                        <option value="off" {% if row.shifts.4 == 'off' %}selected{% endif %}>休息</option>
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <select name="shift_{{ row.nurse.id }}_6" class="form-select form-select-sm">
+                                        <option value="">-</option>
+                                        <option value="day" {% if row.shifts.5 == 'day' %}selected{% endif %}>白班</option>
+                                        <option value="night" {% if row.shifts.5 == 'night' %}selected{% endif %}>夜班</option>
+                                        <option value="off" {% if row.shifts.5 == 'off' %}selected{% endif %}>休息</option>
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <select name="shift_{{ row.nurse.id }}_7" class="form-select form-select-sm">
+                                        <option value="">-</option>
+                                        <option value="day" {% if row.shifts.6 == 'day' %}selected{% endif %}>白班</option>
+                                        <option value="night" {% if row.shifts.6 == 'night' %}selected{% endif %}>夜班</option>
+                                        <option value="off" {% if row.shifts.6 == 'off' %}selected{% endif %}>休息</option>
+                                    </select>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="10" class="text-center text-muted py-4">
+                                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                                    暂无护士数据，请先添加护士
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center mb-4">
+        <button type="submit" class="btn btn-success btn-lg px-5">
+            <i class="bi bi-save me-2"></i> 保存排班
+        </button>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 批量类型切换
+    document.getElementById('batchType').addEventListener('change', function() {
+        var nurseSelect = document.getElementById('nurseSelect');
+        if (this.value === 'by_nurse') {
+            nurseSelect.style.display = 'block';
+        } else {
+            nurseSelect.style.display = 'none';
+        }
+    });
+
+    // 班次选择器交互
+    document.querySelectorAll('.shift-selector .shift-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.shift-selector .shift-btn').forEach(function(b) {
+                b.classList.remove('active');
+            });
+            this.classList.add('active');
+            this.querySelector('input').checked = true;
+        });
+    });
+
+    // 星期选择器交互
+    document.querySelectorAll('.weekday-selector .weekday-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            this.classList.toggle('active');
+            this.querySelector('input').checked = this.classList.contains('active');
+        });
+    });
+
+    // 护士搜索功能
+    document.getElementById('nurseSearch').addEventListener('input', function() {
+        var searchText = this.value.toLowerCase();
+        var rows = document.querySelectorAll('#scheduleTable tbody tr[data-nurse-name]');
+
+        rows.forEach(function(row) {
+            var nurseName = row.getAttribute('data-nurse-name').toLowerCase();
+            if (nurseName.indexOf(searchText) > -1) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+
+    // 自动生成周排班
+    document.getElementById('autoGenerateBtn').addEventListener('click', function() {
+        if (!confirm('确定要自动生成全科室周排班吗？这将覆盖现有排班。')) {
+            return;
+        }
+
+        var btn = this;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> 生成中...';
+
+        fetch('{% url "auto_generate_weekly_schedule" %}?week_start_date={{ week_start|date:"Y-m-d" }}', {
+            method: 'GET',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            alert(data.message);
+            location.reload();
+        })
+        .catch(error => {
+            alert('生成失败，请重试');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-stars me-1"></i> 自动生成全科室周排班';
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,393 @@
+{% extends 'base.html' %}
+
+{% block title %}手术间管理 - 手术室排班系统{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 手术间卡片样式 */
+    .room-card {
+        background: #fff;
+        border-radius: 16px;
+        border: 1px solid var(--border-color);
+        padding: 20px;
+        transition: all 0.3s ease;
+        height: 100%;
+    }
+    .room-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 40px rgba(0,0,0,0.1);
+    }
+    .room-card .room-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+    }
+    .room-card .room-number {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+    .room-card .room-badge {
+        padding: 6px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .room-card .room-badge.general {
+        background: linear-gradient(135deg, var(--primary-light), #bae6fd);
+        color: var(--primary-dark);
+    }
+    .room-card .room-badge.special {
+        background: linear-gradient(135deg, #fef3c7, #fde68a);
+        color: #92400e;
+    }
+    .room-card .room-badge.emergency {
+        background: linear-gradient(135deg, #fee2e2, #fecaca);
+        color: #991b1b;
+    }
+    .room-card .room-details {
+        margin-bottom: 16px;
+    }
+    .room-card .room-detail-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+        color: var(--text-secondary);
+        font-size: 14px;
+    }
+    .room-card .room-detail-item i {
+        color: var(--primary);
+    }
+    .room-card .room-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .room-card .room-actions .btn {
+        flex: 1;
+        min-width: 80px;
+    }
+
+    /* 表格样式 */
+    .room-table-card {
+        background: #fff;
+        border-radius: 16px;
+        border: 1px solid var(--border-color);
+        overflow: hidden;
+    }
+    .room-table-card .table th {
+        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        color: white;
+    }
+
+    /* 视图切换按钮 */
+    .view-toggle {
+        display: flex;
+        gap: 8px;
+    }
+    .view-toggle .btn {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+    }
+    .view-toggle .btn.active {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+    }
+
+    /* 操作按钮 */
+    .action-btn {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+    }
+
+    /* 模态框优化 */
+    .modal-content {
+        border-radius: 16px;
+        border: none;
+    }
+    .modal-header {
+        border-radius: 16px 16px 0 0;
+        background: linear-gradient(135deg, var(--primary-light), #fff);
+        border-bottom: 1px solid var(--border-color);
+    }
+    .modal-footer {
+        border-radius: 0 0 16px 16px;
+        border-top: 1px solid var(--border-color);
+    }
+
+    /* 搜索框优化 */
+    .search-section {
+        background: linear-gradient(135deg, #fff 0%, var(--primary-light) 100%);
+        border-radius: 16px;
+        padding: 20px;
+        border: 1px solid var(--border-color);
+        margin-bottom: 24px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 页面标题 -->
+<div class="page-header">
+    <div class="page-title">
+        <i class="bi bi-door-open"></i>
+        <h2>手术间管理</h2>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'quick_create_rooms' %}" class="btn btn-success" onclick="return confirm('确定要创建31个手术间吗？')">
+            <i class="bi bi-plus-circle me-1"></i> 快速创建31个手术间
+        </a>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addRoomModal">
+            <i class="bi bi-plus-circle me-1"></i> 添加手术间
+        </button>
+    </div>
+</div>
+
+<!-- 搜索筛选 -->
+<div class="search-section">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label">搜索</label>
+            <input type="text" name="search" class="form-control" placeholder="搜索编号或名称" value="{{ request.GET.search }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">类型</label>
+            <select name="room_type" class="form-select">
+                <option value="">全部类型</option>
+                <option value="general" {% if request.GET.room_type == 'general' %}selected{% endif %}>普通手术间</option>
+                <option value="special" {% if request.GET.room_type == 'special' %}selected{% endif %}>特殊手术间</option>
+                <option value="emergency" {% if request.GET.room_type == 'emergency' %}selected{% endif %}>急诊手术间</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary w-100">
+                <i class="bi bi-search me-1"></i> 搜索
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- 手术间列表 - 卡片视图 -->
+<div class="row g-4">
+    {% for room in rooms %}
+    <div class="col-md-6 col-lg-4">
+        <div class="room-card">
+            <div class="room-header">
+                <span class="room-number">{{ room.room_number }}</span>
+                {% if room.room_type == 'general' %}
+                <span class="room-badge general">普通</span>
+                {% elif room.room_type == 'special' %}
+                <span class="room-badge special">特殊</span>
+                {% else %}
+                <span class="room-badge emergency">急诊</span>
+                {% endif %}
+            </div>
+            <div class="room-details">
+                <div class="room-detail-item">
+                    <i class="bi bi-hdd"></i>
+                    <span>{{ room.name }}</span>
+                </div>
+                <div class="room-detail-item">
+                    <i class="bi bi-person-check"></i>
+                    {% with binding=room.leader_bindings.first %}
+                    {% if binding and binding.is_active %}
+                    <span class="text-success">{{ binding.leader.name }}</span>
+                    {% else %}
+                    <span class="text-muted">未绑定组长</span>
+                    {% endif %}
+                    {% endwith %}
+                </div>
+                <div class="room-detail-item">
+                    <i class="bi bi-power"></i>
+                    {% if room.is_active %}
+                    <span class="badge badge-success">启用</span>
+                    {% else %}
+                    <span class="badge bg-secondary">禁用</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="room-actions">
+                <button class="btn btn-outline-primary btn-sm bind-leader-btn"
+                        data-id="{{ room.id }}"
+                        data-room-number="{{ room.room_number }}">
+                    <i class="bi bi-person-plus"></i> 绑定
+                </button>
+                <button class="btn btn-outline-secondary btn-sm edit-room-btn"
+                        data-id="{{ room.id }}"
+                        data-room-number="{{ room.room_number }}"
+                        data-name="{{ room.name }}"
+                        data-room-type="{{ room.room_type }}">
+                    <i class="bi bi-pencil"></i> 编辑
+                </button>
+                <a href="{% url 'operating_room_delete' room.id %}" class="btn btn-outline-danger btn-sm" onclick="return confirm('确定要删除手术间 {{ room.name }} 吗？')">
+                    <i class="bi bi-trash"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="text-center py-5">
+            <i class="bi bi-inbox fs-1 d-block mb-3 text-muted"></i>
+            <p class="text-muted">暂无手术间数据</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- 添加手术间模态框 -->
+<div class="modal fade" id="addRoomModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-door-open me-2"></i>添加手术间</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'operating_room_create' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">编号 *</label>
+                        <input type="text" name="room_number" class="form-control" placeholder="例如：OR01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">名称 *</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">类型</label>
+                        <select name="room_type" class="form-select">
+                            <option value="general">普通手术间</option>
+                            <option value="special">特殊手术间</option>
+                            <option value="emergency">急诊手术间</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑手术间模态框 -->
+<div class="modal fade" id="editRoomModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>编辑手术间</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="editRoomForm">
+                {% csrf_token %}
+                <input type="hidden" name="room_id" id="editRoomId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">编号</label>
+                        <input type="text" name="room_number" id="editRoomNumber" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">名称</label>
+                        <input type="text" name="name" id="editRoomName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">类型</label>
+                        <select name="room_type" id="editRoomType" class="form-select">
+                            <option value="general">普通手术间</option>
+                            <option value="special">特殊手术间</option>
+                            <option value="emergency">急诊手术间</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 绑定组长模态框 -->
+<div class="modal fade" id="bindLeaderModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-person-plus me-2"></i>绑定组长</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="bindLeaderForm" action="{% url 'bind_leader' %}">
+                {% csrf_token %}
+                <input type="hidden" name="room_id" id="bindRoomId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">选择组长</label>
+                        <select name="leader_id" class="form-select" required>
+                            <option value="">请选择组长</option>
+                            {% for leader in leaders %}
+                            <option value="{{ leader.id }}">{{ leader.name }} ({{ leader.group.name|default:'无分组' }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">绑定</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 编辑手术间按钮点击事件
+    document.querySelectorAll('.edit-room-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var modal = new bootstrap.Modal(document.getElementById('editRoomModal'));
+            var roomId = this.getAttribute('data-id');
+            var roomNumber = this.getAttribute('data-room-number');
+            var name = this.getAttribute('data-name');
+            var roomType = this.getAttribute('data-room-type');
+
+            document.getElementById('editRoomId').value = roomId;
+            document.getElementById('editRoomNumber').value = roomNumber;
+            document.getElementById('editRoomName').value = name;
+            document.getElementById('editRoomType').value = roomType || 'general';
+
+            // 设置表单提交URL
+            document.getElementById('editRoomForm').action = '/operating-room/edit/' + roomId + '/';
+
+            modal.show();
+        });
+    });
+
+    // 绑定组长按钮点击事件
+    document.querySelectorAll('.bind-leader-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var modal = new bootstrap.Modal(document.getElementById('bindLeaderModal'));
+            var roomId = this.getAttribute('data-id');
+
+            document.getElementById('bindRoomId').value = roomId;
+
+            modal.show();
+        });
+    });
+});
+</script>
+{% endblock %}

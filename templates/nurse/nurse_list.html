@@ -1,0 +1,337 @@
+{% extends 'base.html' %}
+
+{% block title %}护士管理 - 手术室排班系统{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 护士列表样式优化 */
+    .nurse-table-card {
+        background: #fff;
+        border-radius: 16px;
+        border: 1px solid var(--border-color);
+        overflow: hidden;
+    }
+    .nurse-table-card .table th {
+        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        color: white;
+    }
+    .nurse-table-card .table td {
+        vertical-align: middle;
+        padding: 16px;
+    }
+
+    /* 护士头像 */
+    .nurse-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--primary-light), #fff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--primary);
+        font-weight: 600;
+    }
+
+    /* 搜索框优化 */
+    .search-section {
+        background: linear-gradient(135deg, #fff 0%, var(--primary-light) 100%);
+        border-radius: 16px;
+        padding: 20px;
+        border: 1px solid var(--border-color);
+        margin-bottom: 24px;
+    }
+    .search-section .form-control,
+    .search-section .form-select {
+        border-radius: 10px;
+    }
+
+    /* 操作按钮 */
+    .action-btns {
+        display: flex;
+        gap: 8px;
+    }
+    .action-btns .btn {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+    }
+
+    /* 模态框优化 */
+    .modal-content {
+        border-radius: 16px;
+        border: none;
+    }
+    .modal-header {
+        border-radius: 16px 16px 0 0;
+        background: linear-gradient(135deg, var(--primary-light), #fff);
+        border-bottom: 1px solid var(--border-color);
+    }
+    .modal-footer {
+        border-radius: 0 0 16px 16px;
+        border-top: 1px solid var(--border-color);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 页面标题 -->
+<div class="page-header">
+    <div class="page-title">
+        <i class="bi bi-people"></i>
+        <h2>护士管理</h2>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addNurseModal">
+        <i class="bi bi-plus-circle me-1"></i> 添加护士
+    </button>
+</div>
+
+<!-- 搜索筛选 -->
+<div class="search-section">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label">搜索</label>
+            <input type="text" name="search" class="form-control" placeholder="搜索姓名或工号" value="{{ request.GET.search }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">分组</label>
+            <select name="group" class="form-select">
+                <option value="">全部分组</option>
+                {% for group in groups %}
+                <option value="{{ group.id }}" {% if request.GET.group == group.id|stringformat:"s" %}selected{% endif %}>{{ group.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary w-100">
+                <i class="bi bi-search me-1"></i> 搜索
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- 护士列表 -->
+<div class="nurse-table-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">工号</th>
+                        <th>姓名</th>
+                        <th>电话</th>
+                        <th>分组</th>
+                        <th>角色</th>
+                        <th>状态</th>
+                        <th style="width: 120px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for nurse in nurses %}
+                    <tr>
+                        <td><code>{{ nurse.employee_id }}</code></td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="nurse-avatar me-2">
+                                    {{ nurse.name.0 }}
+                                </div>
+                                <span class="fw-semibold">{{ nurse.name }}</span>
+                            </div>
+                        </td>
+                        <td>{{ nurse.phone|default:"-" }}</td>
+                        <td>
+                            {% if nurse.group %}
+                            <span class="badge bg-primary">{{ nurse.group.name }}</span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if nurse.role == 'leader' %}
+                            <span class="badge badge-success">组长</span>
+                            {% else %}
+                            <span class="badge bg-secondary">组员</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if nurse.is_active %}
+                            <span class="badge badge-primary">在职</span>
+                            {% else %}
+                            <span class="badge bg-secondary">离职</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="action-btns">
+                                <button class="btn btn-outline-primary edit-nurse-btn"
+                                        data-id="{{ nurse.id }}"
+                                        data-name="{{ nurse.name }}"
+                                        data-employee-id="{{ nurse.employee_id }}"
+                                        data-phone="{{ nurse.phone|default:'' }}"
+                                        data-email="{{ nurse.email|default:'' }}"
+                                        data-group-id="{{ nurse.group.id|default:'' }}"
+                                        data-role="{{ nurse.role }}"
+                                        title="编辑">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <a href="{% url 'nurse_delete' nurse.id %}" class="btn btn-outline-danger" onclick="return confirm('确定要删除 {{ nurse.name }} 吗？')" title="删除">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                            暂无护士数据
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- 添加护士模态框 -->
+<div class="modal fade" id="addNurseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-person-plus me-2"></i>添加护士</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'nurse_create' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">姓名 *</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">工号 *</label>
+                        <input type="text" name="employee_id" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">电话</label>
+                        <input type="text" name="phone" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">邮箱</label>
+                        <input type="email" name="email" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">分组</label>
+                        <select name="group" class="form-select">
+                            <option value="">请选择分组</option>
+                            {% for group in groups %}
+                            <option value="{{ group.id }}">{{ group.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">角色</label>
+                        <select name="role" class="form-select">
+                            <option value="member">组员</option>
+                            <option value="leader">组长</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑护士模态框 -->
+<div class="modal fade" id="editNurseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>编辑护士</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="editNurseForm">
+                {% csrf_token %}
+                <input type="hidden" name="nurse_id" id="editNurseId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">姓名</label>
+                        <input type="text" name="name" id="editName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">工号</label>
+                        <input type="text" name="employee_id" id="editEmployeeId" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">电话</label>
+                        <input type="text" name="phone" id="editPhone" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">邮箱</label>
+                        <input type="email" name="email" id="editEmail" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">分组</label>
+                        <select name="group" id="editGroup" class="form-select">
+                            <option value="">无</option>
+                            {% for group in groups %}
+                            <option value="{{ group.id }}">{{ group.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">角色</label>
+                        <select name="role" id="editRole" class="form-select">
+                            <option value="member">组员</option>
+                            <option value="leader">组长</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 编辑护士按钮点击事件
+    document.querySelectorAll('.edit-nurse-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var modal = new bootstrap.Modal(document.getElementById('editNurseModal'));
+            var nurseId = this.getAttribute('data-id');
+            var name = this.getAttribute('data-name');
+            var employeeId = this.getAttribute('data-employee-id');
+            var phone = this.getAttribute('data-phone');
+            var email = this.getAttribute('data-email');
+            var groupId = this.getAttribute('data-group-id');
+            var role = this.getAttribute('data-role');
+
+            document.getElementById('editNurseId').value = nurseId;
+            document.getElementById('editName').value = name;
+            document.getElementById('editEmployeeId').value = employeeId;
+            document.getElementById('editPhone').value = phone || '';
+            document.getElementById('editEmail').value = email || '';
+            document.getElementById('editGroup').value = groupId || '';
+            document.getElementById('editRole').value = role || 'member';
+
+            // 设置表单提交URL
+            document.getElementById('editNurseForm').action = '/nurse/edit/' + nurseId + '/';
+
+            modal.show();
+        });
+    });
+});
+</script>
+{% endblock %}

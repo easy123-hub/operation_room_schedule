@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}护士分组管理 - 手术室排班系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-collection"></i> 护士分组管理</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addGroupModal">
+        <i class="bi bi-plus-circle"></i> 添加分组
+    </button>
+</div>
+
+<div class="row">
+    {% for group in groups %}
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{{ group.name }}</h5>
+                <span class="badge bg-primary">{{ group.nurses.count }} 人</span>
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    {% for nurse in group.nurses.all %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        {{ nurse.name }}
+                        {% if nurse.role == 'leader' %}
+                        <span class="badge bg-success">组长</span>
+                        {% endif %}
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-muted">暂无护士</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="card-footer">
+                <a href="{% url 'nurse_group_delete' group.id %}" class="btn btn-sm btn-outline-danger" onclick="return confirm('确定要删除分组 {{ group.name }} 吗？')">
+                    <i class="bi bi-trash"></i> 删除分组
+                </a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info">暂无分组，请添加分组</div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- 添加分组模态框 -->
+<div class="modal fade" id="addGroupModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加分组</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'nurse_group_create' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">分组名称 *</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
